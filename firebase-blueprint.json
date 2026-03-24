@@ -1,0 +1,118 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the LuminaBook application.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique identifier for the user." },
+        "displayName": { "type": "string", "description": "The display name of the user." },
+        "photoURL": { "type": "string", "description": "The URL of the user's profile picture." },
+        "email": { "type": "string", "description": "The email address of the user." },
+        "role": { "type": "string", "enum": ["host", "reader"], "description": "The role of the user." }
+      },
+      "required": ["uid", "displayName", "email", "role"]
+    },
+    "Club": {
+      "title": "Club",
+      "description": "A book club created by a host.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique identifier for the club." },
+        "name": { "type": "string", "description": "The name of the club." },
+        "description": { "type": "string", "description": "A brief description of the club." },
+        "hostId": { "type": "string", "description": "The UID of the host who created the club." },
+        "currentBookId": { "type": "string", "description": "The ID of the book currently being read." },
+        "members": { "type": "array", "items": { "type": "string" }, "description": "A list of member UIDs." },
+        "inviteCode": { "type": "string", "description": "The code used to join the club." }
+      },
+      "required": ["id", "name", "hostId", "members", "inviteCode"]
+    },
+    "Book": {
+      "title": "Book",
+      "description": "A book being read by a club.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique identifier for the book." },
+        "title": { "type": "string", "description": "The title of the book." },
+        "author": { "type": "string", "description": "The author of the book." },
+        "coverUrl": { "type": "string", "description": "The URL of the book's cover image." },
+        "chapters": { "type": "integer", "description": "The total number of chapters in the book." },
+        "clubId": { "type": "string", "description": "The ID of the club reading this book." }
+      },
+      "required": ["id", "title", "author", "chapters", "clubId"]
+    },
+    "Discussion": {
+      "title": "Discussion",
+      "description": "A discussion thread for a specific chapter or book.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique identifier for the discussion." },
+        "bookId": { "type": "string", "description": "The ID of the book this discussion is about." },
+        "clubId": { "type": "string", "description": "The ID of the club this discussion belongs to." },
+        "chapter": { "type": "integer", "description": "The chapter number this discussion is for." },
+        "title": { "type": "string", "description": "The title of the discussion thread." },
+        "isSpoiler": { "type": "boolean", "description": "Whether the discussion contains spoilers." }
+      },
+      "required": ["id", "bookId", "clubId", "chapter", "title"]
+    },
+    "Comment": {
+      "title": "Comment",
+      "description": "A comment in a discussion thread.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique identifier for the comment." },
+        "discussionId": { "type": "string", "description": "The ID of the discussion thread." },
+        "authorId": { "type": "string", "description": "The UID of the author." },
+        "authorName": { "type": "string", "description": "The name of the author." },
+        "content": { "type": "string", "description": "The content of the comment." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "The time the comment was created." }
+      },
+      "required": ["id", "discussionId", "authorId", "authorName", "content", "createdAt"]
+    },
+    "Progress": {
+      "title": "Progress",
+      "description": "A reader's progress in a book.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The UID of the reader." },
+        "bookId": { "type": "string", "description": "The ID of the book." },
+        "currentChapter": { "type": "integer", "description": "The current chapter the reader has reached." },
+        "percentage": { "type": "number", "description": "The percentage of the book read." }
+      },
+      "required": ["uid", "bookId", "currentChapter", "percentage"]
+    },
+    "Poll": {
+      "title": "Poll",
+      "description": "A book selection poll for the next month.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "The unique identifier for the poll." },
+        "clubId": { "type": "string", "description": "The ID of the club." },
+        "options": { 
+          "type": "array", 
+          "items": { 
+            "type": "object",
+            "properties": {
+              "bookTitle": { "type": "string" },
+              "author": { "type": "string" },
+              "votes": { "type": "integer" }
+            }
+          }
+        },
+        "isActive": { "type": "boolean" },
+        "deadline": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "clubId", "options", "isActive"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": { "schema": "User", "description": "User profiles." },
+    "/clubs/{clubId}": { "schema": "Club", "description": "Book clubs." },
+    "/clubs/{clubId}/books/{bookId}": { "schema": "Book", "description": "Books read by a club." },
+    "/clubs/{clubId}/discussions/{discussionId}": { "schema": "Discussion", "description": "Club discussions." },
+    "/clubs/{clubId}/discussions/{discussionId}/comments/{commentId}": { "schema": "Comment", "description": "Comments in discussions." },
+    "/clubs/{clubId}/progress/{uid}": { "schema": "Progress", "description": "Reader progress in a club." },
+    "/clubs/{clubId}/polls/{pollId}": { "schema": "Poll", "description": "Book selection polls." }
+  }
+}

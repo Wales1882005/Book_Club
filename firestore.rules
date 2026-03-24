@@ -1,0 +1,150 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "waishwe987@gmail.com" && request.auth.token.email_verified == true)); // Default admin
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'email', 'role']) &&
+             data.uid is string &&
+             data.displayName is string &&
+             data.displayName.size() > 0 && data.displayName.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.role in ['host', 'reader'];
+    }
+
+    function isValidClub(data) {
+      return data.keys().hasOnly(['id', 'name', 'description', 'hostId', 'currentBookId', 'members', 'inviteCode']) &&
+             data.id is string &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.hostId is string &&
+             data.members is list &&
+             data.inviteCode is string;
+    }
+
+    function isValidBook(data) {
+      return data.keys().hasOnly(['id', 'title', 'author', 'coverUrl', 'chapters', 'clubId']) &&
+             data.id is string &&
+             data.title is string && data.title.size() > 0 &&
+             data.author is string &&
+             data.chapters is int && data.chapters > 0 &&
+             data.clubId is string;
+    }
+
+    function isValidDiscussion(data) {
+      return data.keys().hasOnly(['id', 'bookId', 'clubId', 'chapter', 'title', 'isSpoiler']) &&
+             data.id is string &&
+             data.bookId is string &&
+             data.clubId is string &&
+             data.chapter is int &&
+             data.title is string && data.title.size() > 0;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasOnly(['id', 'discussionId', 'authorId', 'authorName', 'content', 'createdAt']) &&
+             data.id is string &&
+             data.discussionId is string &&
+             data.authorId is string &&
+             data.authorName is string &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 5000 &&
+             data.createdAt is string;
+    }
+
+    function isValidProgress(data) {
+      return data.keys().hasOnly(['uid', 'bookId', 'currentChapter', 'percentage']) &&
+             data.uid is string &&
+             data.bookId is string &&
+             data.currentChapter is int &&
+             data.percentage is number && data.percentage >= 0 && data.percentage <= 100;
+    }
+
+    function isValidPoll(data) {
+      return data.keys().hasOnly(['id', 'clubId', 'options', 'isActive', 'deadline']) &&
+             data.id is string &&
+             data.clubId is string &&
+             data.options is list &&
+             data.isActive is bool;
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(uid) && isValidUser(request.resource.data);
+      allow update: if isOwner(uid) && isValidUser(request.resource.data);
+    }
+
+    match /clubs/{clubId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidClub(request.resource.data) && request.resource.data.hostId == request.auth.uid;
+      allow update: if isAuthenticated() && (request.auth.uid == resource.data.hostId || request.auth.uid in request.resource.data.members) && isValidClub(request.resource.data);
+      
+      match /books/{bookId} {
+        allow read: if isAuthenticated();
+        allow create, update: if isAuthenticated() && get(/databases/$(database)/documents/clubs/$(clubId)).data.hostId == request.auth.uid && isValidBook(request.resource.data);
+      }
+
+      match /discussions/{discussionId} {
+        allow read: if isAuthenticated();
+        allow create: if isAuthenticated() && isValidDiscussion(request.resource.data);
+        allow update: if isAuthenticated() && isValidDiscussion(request.resource.data);
+
+        match /comments/{commentId} {
+          allow read: if isAuthenticated();
+          allow create: if isAuthenticated() && isValidComment(request.resource.data) && request.resource.data.authorId == request.auth.uid;
+          allow update: if isAuthenticated() && resource.data.authorId == request.auth.uid && isValidComment(request.resource.data);
+          allow delete: if isAuthenticated() && (resource.data.authorId == request.auth.uid || get(/databases/$(database)/documents/clubs/$(clubId)).data.hostId == request.auth.uid);
+        }
+      }
+
+      match /progress/{uid} {
+        allow read: if isAuthenticated();
+        allow create, update: if isOwner(uid) && isValidProgress(request.resource.data);
+      }
+
+      match /polls/{pollId} {
+        allow read: if isAuthenticated();
+        allow create, update: if isAuthenticated() && get(/databases/$(database)/documents/clubs/$(clubId)).data.hostId == request.auth.uid && isValidPoll(request.resource.data);
+        allow update: if isAuthenticated() && isValidPoll(request.resource.data); // Allow members to vote by updating options
+      }
+    }
+
+    match /{path=**}/test/connection {
+      allow read: if true;
+    }
+  }
+}
